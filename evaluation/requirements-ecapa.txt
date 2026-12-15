@@ -1,0 +1,3 @@
+-r requirements-audio.txt
+speechbrain==1.1.2
+# Сначала установите совместимую пару torch и torchaudio для выбранного устройства.

@@ -1,0 +1,4 @@
+-r requirements-audio.txt
+jiwer==4.0.0
+transformers==5.22.1
+# PyTorch устанавливается отдельно для выбранного устройства (CPU или CUDA).
