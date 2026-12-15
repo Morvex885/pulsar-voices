@@ -7,12 +7,12 @@ or any Wyoming TTS client. **Alisa speaks Russian only.** Once downloaded, the c
 no network access beyond your client, host Python installation, GPU, account or API keys.
 Text stays on your server.
 
-**Availability.** The `alisa-v1` draft passed native tests. Public distribution is pending
-verification of the [dictionary sources](voices/alisa/NOTICE). A Git tag alone does not mean
-the model or image is available. Check [model releases](https://github.com/Morvex885/pulsar-voices/releases)
-and [GHCR packages](https://github.com/Morvex885/pulsar-voices/packages).
-The commands below assume image `1.0.0` is published. Pulsar Skills requires a public image,
-not a local build on the Home Assistant device.
+[Alisa v1 release](https://github.com/Morvex885/pulsar-voices/releases/tag/alisa-v1) ·
+[Model and dictionaries](https://github.com/Morvex885/pulsar-voices/releases/download/alisa-v1/pulsar-alisa-v1.tar.gz) ·
+[GHCR packages](https://github.com/Morvex885/pulsar-voices/packages)
+
+You do not need to download the archive separately to run image `1.0.0` or use Pulsar Skills.
+The archive is for building from source and verifying the model.
 
 [Native Docker tests on Linux amd64 and arm64](https://github.com/Morvex885/pulsar-voices/actions/runs/49537901472)
 passed with networking disabled. They covered Supervisor labels, a single `ru` voice,

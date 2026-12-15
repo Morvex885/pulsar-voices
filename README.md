@@ -6,12 +6,12 @@
 и других клиентов Wyoming. Голос **Alisa говорит только по-русски**. После загрузки образа
 интернет, Python на хосте, аккаунты, ключи и видеокарта не нужны. Текст остаётся на вашем сервере.
 
-**Статус поставки.** Модель `alisa-v1` проверена в черновике. Публичный выпуск ожидает
-подтверждения [исходников словаря](voices/alisa/NOTICE). Тег Git не означает, что архив
-и образ доступны для скачивания. Проверяйте [модели в Releases](https://github.com/Morvex885/pulsar-voices/releases)
-и [образы в GHCR](https://github.com/Morvex885/pulsar-voices/packages).
-Команды ниже рассчитаны на опубликованный образ `1.0.0`. Для установки через Pulsar Skills
-нужен публичный образ; собирать его на устройстве с Home Assistant не требуется.
+[Релиз модели alisa-v1](https://github.com/Morvex885/pulsar-voices/releases/tag/alisa-v1) ·
+[Архив с весами и словарями](https://github.com/Morvex885/pulsar-voices/releases/download/alisa-v1/pulsar-alisa-v1.tar.gz) ·
+[Образы в GHCR](https://github.com/Morvex885/pulsar-voices/packages)
+
+Для запуска готового образа `1.0.0` и для Pulsar Skills скачивать архив вручную
+не нужно. Архив пригодится для самостоятельной сборки и проверки модели.
 
 [Нативные тесты Docker на Linux amd64 и arm64](https://github.com/Morvex885/pulsar-voices/actions/runs/49537901472)
 прошли без доступа контейнера к сети. Проверены метки Supervisor, один голос `ru`,
