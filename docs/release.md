@@ -85,7 +85,7 @@ docker exec "$NEW" python /tests/smoke.py --compare /tmp/reference-audio.json --
 
 ## Порядок публикации владельцем
 
-1. Не выпускать текущий `NOASSERTION`. Согласовать лицензию весов и проверить происхождение
+1. Не выпускать модель с `NOASSERTION`. Согласовать лицензию весов и проверить происхождение
    [базы](https://huggingface.co/rraaww/ru_piper/discussions/1), несмотря на Apache-2.0
    в карточке. Получить точные исходники таблиц от mitrokun: ревизию компилятора, списки
    слов и исключений, правила, фонетические файлы и команды. Сверить полученные файлы,
@@ -107,9 +107,11 @@ docker exec "$NEW" python /tests/smoke.py --compare /tmp/reference-audio.json --
    ```sh
    python3 tools/prepare.py verify dist/pulsar-alisa-v1.tar.gz
    cmp dist/SHA256SUMS voices/alisa/SHA256SUMS
+   cp -n build/sources/espeak.tar.gz dist/espeak-ng-724808c5.tar.gz
    gh release create alisa-v1 --draft --target "$(git rev-parse HEAD)" \
      --title 'Alisa v1' --notes-file voices/alisa/release.md \
-     dist/pulsar-alisa-v1.tar.gz dist/SHA256SUMS voices/alisa/NOTICE THIRD_PARTY_NOTICES
+     dist/pulsar-alisa-v1.tar.gz dist/SHA256SUMS voices/alisa/NOTICE LICENSE THIRD_PARTY_NOTICES \
+     dist/espeak-ng-724808c5.tar.gz
    ```
 
    После отдельного разрешения опубликовать черновик. Проверить `fetch` из чистого клона.

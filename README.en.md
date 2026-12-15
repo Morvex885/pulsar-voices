@@ -7,8 +7,10 @@ or any Wyoming TTS client. **Alisa speaks Russian only.** Once downloaded, the c
 no network access beyond your client, host Python installation, GPU, account or API keys.
 Text stays on your server.
 
-**Pre-release.** These examples target `1.0.0`. Until publication, building requires a verified
-local archive. Linux amd64 and arm64 are targets; check native Actions results for the release,
+**[Model alisa-v1](https://github.com/Morvex885/pulsar-voices/releases/tag/alisa-v1)** and
+the container are separate releases. Until image `1.0.0` is published, [build locally](#build-from-source)
+and replace the GHCR reference below with `pulsar-alisa:1.0.0`.
+Linux amd64 and arm64 are targets; check native Actions results for the release,
 not just the presence of a Dockerfile. The separate Pulsar Skills project plans one-click setup
 through its Alisa voice section. Use Wyoming directly in the meantime.
 
@@ -77,7 +79,7 @@ Wyoming entry. Run `docker compose down` or `docker rm -f pulsar-alisa`, then op
 
 ## Build from source
 
-Use Linux, Git, Python 3.12 and Docker Buildx. Before release, replace the first command with
+Use Linux, Git, Python 3.12 and Docker Buildx. For an existing archive replace the first command with
 `python3 tools/prepare.py fetch --archive /path/to/pulsar-alisa-v1.tar.gz`.
 
 ```sh
@@ -94,8 +96,10 @@ Use the local tag `pulsar-alisa:$(cat VERSION)` instead of GHCR. See the Russian
 
 Thanks to [mitrokun](https://github.com/mitrokun/espeak-ng-data/tree/ee2e19b3cd16cde72cab0e67b7c131adf74e05d5)
 for the Russian dictionaries and Wyoming changes, and to the authors of Piper, eSpeak NG,
-Wyoming, Silero Stress and `rraaww/ru_piper`. Original code: [MIT](LICENSE). [Third-party
-components](THIRD_PARTY_NOTICES) retain their licenses, including GPL. The [weights](voices/alisa/NOTICE)
-are **not** MIT-licensed; their distribution terms are pending. Training recordings, datasets
+Wyoming, Silero Stress and `rraaww/ru_piper`. Original code and Morvex885's fine-tuning
+contribution: [GNU AGPL-3.0-only](LICENSE). [Third-party components](THIRD_PARTY_NOTICES)
+retain their licenses. The `mari` base declares Apache-2.0; eSpeak tables are GPL.
+The full provenance of the base recordings and completeness of the dictionary sources
+are unconfirmed; see the [model notice](voices/alisa/NOTICE). Training recordings, datasets
 and checkpoints are not distributed. This independent project is not an official Yandex product,
 is not affiliated with Yandex and is not endorsed by Yandex.

@@ -139,7 +139,7 @@ def pack(voice):
         for name, record in MODEL["files"].items():
             if name.startswith("voice/"):
                 paths[name] = voice / Path(name).name
-            elif name.startswith("licenses/"):
+            elif name == "LICENSE" or name.startswith("licenses/"):
                 paths[name] = ROOT / name
             p = paths.setdefault(name, work / name)
             verify(p, record["sha256"])

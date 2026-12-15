@@ -21,11 +21,16 @@
     "sha256": "5239b36a1c18a200d707253a176e2044ae12896ccf85624a964dae35883e3967"
   },
   "author": "Morvex885",
-  "license": "NOASSERTION",
+  "license": "AGPL-3.0-only",
+  "license_scope": "Morvex885 fine-tuning contribution; see NOTICE for base model and dictionaries",
   "files": {
+    "LICENSE": {
+      "size": 34523,
+      "sha256": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0"
+    },
     "NOTICE": {
-      "size": 1390,
-      "sha256": "89abd9ebe11f1544dee9cb27a71331a770a6ce7c135c41734184795fc3b0a229"
+      "size": 2291,
+      "sha256": "95340dd27c35ed67ef3e21924d4bdccd069adc200ed41dbd569c3e380cfcb272"
     },
     "dictionary-source/ph_russian": {
       "size": 21629,

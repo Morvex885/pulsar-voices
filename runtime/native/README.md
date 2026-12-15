@@ -41,7 +41,7 @@ python tests/bridge.py
 `espeakbridge.patch` переносит [исправление Piper](https://github.com/OHF-Voice/piper1-gpl/commit/e606ab8d1488841be651507fc1717c52021f91df)
 на исходники версии 1.8.0. Регрессионный тест адаптирован из того же коммита.
 Патч, адаптированный тест и собранный мост распространяются на условиях
-GPL-3.0-or-later, а не MIT. Условия исходных проектов приведены в
+GPL-3.0-or-later, а не AGPL-3.0-only. Условия исходных проектов приведены в
 [`COPYING` Piper](https://github.com/OHF-Voice/piper1-gpl/blob/639388b6317fc4731e91d53da42aea68fd4166ff/COPYING)
 и [`COPYING` eSpeak NG](https://github.com/espeak-ng/espeak-ng/blob/724808c5a83f9ef95fdd0db886ba7ba537ff224a/COPYING).
 При распространении моста предоставляйте соответствующие исходники, включая
