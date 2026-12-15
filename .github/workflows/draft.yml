@@ -1,0 +1,46 @@
+name: Проверка черновика
+
+on:
+  workflow_dispatch:
+    inputs:
+      draft_asset:
+        description: ID файла модели в черновике GitHub Release
+        type: string
+        required: true
+
+permissions: {}
+
+jobs:
+  test:
+    if: github.actor == github.repository_owner && github.repository == 'morvex885/pulsar-voices' && github.ref == 'refs/heads/main'
+    # Даже GET для неопубликованного файла требует права на запись в репозиторий.
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Скачать файл черновика
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASSET_ID: ${{ inputs.draft_asset }}
+        run: |
+          [[ "$ASSET_ID" =~ ^[0-9]+$ ]]
+          gh api -H 'Accept: application/octet-stream' \
+            "repos/$GITHUB_REPOSITORY/releases/assets/$ASSET_ID" > "$RUNNER_TEMP/model.tar.gz"
+      - name: Проверить архив и подготовить файлы
+        shell: bash
+        run: |
+          trap 'rm -f -- "$RUNNER_TEMP/model.tar.gz"' EXIT
+          python3 tools/prepare.py fetch --archive "$RUNNER_TEMP/model.tar.gz"
+      - name: Собрать нативный образ
+        run: bash tools/image.sh build
+      - name: Проверить метки и синтез без сети
+        run: bash tools/image.sh test
