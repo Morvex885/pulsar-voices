@@ -9,14 +9,15 @@ Text stays on your server.
 
 [Alisa v1 release](https://github.com/Morvex885/pulsar-voices/releases/tag/alisa-v1) ·
 [Model and dictionaries](https://github.com/Morvex885/pulsar-voices/releases/download/alisa-v1/pulsar-alisa-v1.tar.gz) ·
-[GHCR packages](https://github.com/Morvex885/pulsar-voices/packages)
+[Pulsar Alisa image on GHCR](https://github.com/Morvex885/pulsar-voices/pkgs/container/pulsar-alisa)
 
 You do not need to download the archive separately to run image `1.0.0` or use Pulsar Skills.
 The archive is for building from source and verifying the model.
 
-[Native Docker tests on Linux amd64 and arm64](https://github.com/Morvex885/pulsar-voices/actions/runs/49537901472)
-passed with networking disabled. They covered Supervisor labels, a single `ru` voice,
-standard and streaming synthesis. This was a draft build test, not an installation on Home Assistant OS.
+[Native Linux amd64 and arm64 runners](https://github.com/Morvex885/pulsar-voices/actions/runs/49544928636)
+pulled image `1.0.0` anonymously and ran it with networking disabled.
+Tests covered Supervisor labels, a single `ru` voice,
+standard and streaming synthesis. Installation on Home Assistant OS has not been tested.
 
 ## Start and listen
 
@@ -69,7 +70,7 @@ Do not mount over `/voice`. Leave `DEBUG` unset: `DEBUG=1` logs input text. The 
 can be slower while loading the model. Check `docker stats` for persistent latency,
 `docker logs pulsar-alisa` or `docker compose logs alisa` for startup errors. If HA cannot
 connect, check the address from HA's network, firewall and port conflicts. `manifest unknown`
-means the requested tag is unavailable; this is expected before release.
+means the requested tag is unavailable. Check the image name and tag against the published version.
 
 ## Updates, rollback and removal
 

@@ -8,14 +8,15 @@
 
 [Релиз модели alisa-v1](https://github.com/Morvex885/pulsar-voices/releases/tag/alisa-v1) ·
 [Архив с весами и словарями](https://github.com/Morvex885/pulsar-voices/releases/download/alisa-v1/pulsar-alisa-v1.tar.gz) ·
-[Образы в GHCR](https://github.com/Morvex885/pulsar-voices/packages)
+[Образ Pulsar Alisa в GHCR](https://github.com/Morvex885/pulsar-voices/pkgs/container/pulsar-alisa)
 
 Для запуска готового образа `1.0.0` и для Pulsar Skills скачивать архив вручную
 не нужно. Архив пригодится для самостоятельной сборки и проверки модели.
 
-[Нативные тесты Docker на Linux amd64 и arm64](https://github.com/Morvex885/pulsar-voices/actions/runs/49537901472)
-прошли без доступа контейнера к сети. Проверены метки Supervisor, один голос `ru`,
-обычный и потоковый синтез. Это проверка сборок из черновика, а не установки в Home Assistant OS.
+[На Linux amd64 и arm64](https://github.com/Morvex885/pulsar-voices/actions/runs/49544928636)
+образ `1.0.0` скачали без авторизации и запустили без доступа контейнера к сети.
+Проверены метки Supervisor, один голос `ru`,
+обычный и потоковый синтез. Установку на Home Assistant OS отдельно не проверяли.
 
 ## Запуск и прослушивание
 
@@ -74,7 +75,7 @@ Docker файл не нужен. Не монтируйте том поверх `
 из-за загрузки модели; если каждый медленный, проверьте CPU и память через `docker stats`.
 При ошибке запуска смотрите `docker logs pulsar-alisa` или `docker compose logs alisa`.
 Если HA не подключается, проверьте адрес именно **из сети HA**, порт, firewall и занятость порта.
-`manifest unknown` означает, что тег недоступен; до первого выпуска это ожидаемо.
+При `manifest unknown` сверьте имя образа и тег с опубликованной версией.
 
 ## Обновление, откат и удаление
 

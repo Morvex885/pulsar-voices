@@ -109,9 +109,17 @@ docker exec "$NEW" python /tests/smoke.py --compare /tmp/reference-audio.json --
 Сохраняйте оговорку в `NOTICE`; дополнительные исходники публикуйте отдельными
 файлами, не перезаписывая уже выпущенный архив.
 
-Проверяйте доступность отдельно в [Releases](https://github.com/Morvex885/pulsar-voices/releases)
-и [GHCR](https://github.com/Morvex885/pulsar-voices/packages). После выпуска нужны
-проверки скачивания и запуска именно публичной версии, а не повтор тестов черновика.
+[Релиз alisa-v1](https://github.com/Morvex885/pulsar-voices/releases/tag/alisa-v1)
+содержит шесть файлов. [Нативная проверка](https://github.com/Morvex885/pulsar-voices/actions/runs/49542895304)
+скачала публичный архив и проверила синтез в контейнерах без сети.
+
+[Образ 1.0.0 в GHCR](https://github.com/Morvex885/pulsar-voices/pkgs/container/pulsar-alisa)
+[выпущен](https://github.com/Morvex885/pulsar-voices/actions/runs/49543616838) из коммита
+`5095341c06651708d9d7275c8d0b5ee5ca75d3fd`. Digest индекса OCI:
+`sha256:c2e5240d1e1279f10b63c3c3e56257d289017b66c77b9316663e7703d7df6614`.
+[Проверка из чистой конфигурации Docker](https://github.com/Morvex885/pulsar-voices/actions/runs/49544928636)
+подтвердила анонимную загрузку этого индекса на обеих архитектурах, метки Supervisor
+и синтез без сети. Установка в Home Assistant OS в этот тест не входит.
 
 ## Порядок публикации владельцем
 
@@ -156,7 +164,11 @@ docker exec "$NEW" python /tests/smoke.py --compare /tmp/reference-audio.json --
    При сбое перезапускать весь workflow, не отдельную задачу старой попытки.
 5. После публикации проверить видимость пакета GHCR, при необходимости сделать его
    публичным. Из чистой Docker-конфигурации проверить индекс и **анонимное** скачивание
-   на обоих нативных хостах, сравнить digest с Actions, выполнить smoke ещё раз:
+   на обоих нативных хостах, сравнить digest с Actions, выполнить smoke ещё раз.
+   Для этого запустите **Проверка публичного образа** (`verify-public.yml`) из `main`
+   с `digest` индекса `sha256:…` и `revision` — полным SHA коммита, на котором выполнялся
+   `release.yml`. Проверка скачивает образы без авторизации и не пересобирает их. Пример для
+   ручного запуска из исходного коммита выпуска:
 
    ```sh
    export DOCKER_CONFIG=$(mktemp -d)
