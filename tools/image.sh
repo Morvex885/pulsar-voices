@@ -27,7 +27,7 @@ expected = {"io.hass.type": "app", "io.hass.arch": hass, "io.hass.version": vers
             "org.opencontainers.image.revision": revision, "org.opencontainers.image.version": version}
 if info["Os"] != "linux" or info["Architecture"] != arch or not expected.items() <= labels.items():
     sys.exit("Некорректная архитектура или метки образа")
-print(arch, info["Size"], "bytes", info["Id"])' "$version" "$revision" "$arch" "$hass"
+print(arch, info["Size"], "bytes", info["Id"])' "$version" "${IMAGE_REVISION:-$revision}" "$arch" "$hass"
         cid=$(docker run -d --network none --cpus=2 --memory=2g --tmpfs /data \
             -v "$PWD/tests:/tests:ro" "$image")
         cleanup() {

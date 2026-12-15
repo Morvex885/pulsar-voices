@@ -1,0 +1,53 @@
+name: Проверка публичного образа
+
+on:
+  workflow_dispatch:
+    inputs:
+      digest:
+        description: 'SHA-256 индекса из отчёта публикации, включая sha256:'
+        required: true
+        type: string
+      revision:
+        description: Git SHA выпуска образа
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: github.repository == 'morvex885/pulsar-voices' && github.ref == 'refs/heads/main'
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Проверить публичный индекс и скачать образ без учётных данных
+        shell: bash
+        env:
+          DIGEST: ${{ inputs.digest }}
+        run: |
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          export DOCKER_CONFIG="$RUNNER_TEMP/anonymous"
+          mkdir "$DOCKER_CONFIG"
+          version=$(<VERSION)
+          image=ghcr.io/morvex885/pulsar-alisa:$version
+          docker pull "$image"
+          docker image inspect "$image" --format '{{json .RepoDigests}}' | \
+            jq -e --arg expected "${image%:*}@$DIGEST" 'index($expected) != null'
+          docker buildx imagetools inspect --raw "${image%:*}@$DIGEST" | \
+            jq -e '[.manifests[].platform | .os + "/" + .architecture] | sort == ["linux/amd64", "linux/arm64"]'
+          docker tag "$image" "pulsar-alisa:$version"
+      - name: Проверить поставленный образ и синтез без сети
+        env:
+          IMAGE_REVISION: ${{ inputs.revision }}
+        shell: bash
+        run: |
+          [[ "$IMAGE_REVISION" =~ ^[0-9a-f]{40}$ ]]
+          bash tools/image.sh test
