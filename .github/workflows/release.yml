@@ -15,7 +15,7 @@ defaults:
 
 jobs:
   verify:
-    if: github.repository == 'morvex885/pulsar-voices' && github.ref == 'refs/heads/main'
+    if: github.repository == 'morvex885/pulsar-voices' && github.ref == 'refs/heads/main' && !github.event.repository.private
     permissions:
       contents: read
     uses: ./.github/workflows/ci.yml

@@ -1,6 +1,7 @@
 name: CI
 
 on:
+  workflow_dispatch:
   pull_request:
   push:
     branches: ['**']
@@ -117,8 +118,15 @@ jobs:
     steps:
       - id: probe
         env:
+          PRIVATE_REPO: ${{ github.event.repository.private }}
+          PRIVATE_TEST: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'morvex885/pulsar-voices' && !inputs.transfer-images }}
           BOOTSTRAP: ${{ github.event_name == 'push' && github.event.created && github.ref == 'refs/heads/main' && github.repository == 'morvex885/pulsar-voices' }}
         run: |
+          if [[ "$PRIVATE_REPO" == true ]]; then
+            echo "available=$PRIVATE_TEST" >> "$GITHUB_OUTPUT"
+            echo '::notice::В закрытом репозитории модель проверяется только при ручном запуске CI с main.'
+            exit 0
+          fi
           release="$RUNNER_TEMP/model-release.json"
           status=$(curl --silent --show-error --retry 2 --max-time 30 --output "$release" --write-out '%{http_code}' \
             'https://api.github.com/repos/morvex885/pulsar-voices/releases/tags/alisa-v1')
@@ -165,7 +173,19 @@ jobs:
         with:
           python-version: '3.12'
       - name: Получение и проверка модели
+        if: ${{ !github.event.repository.private }}
         run: python tools/prepare.py fetch
+      - name: Закрытая проверка до выпуска модели
+        if: github.event.repository.private
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          read -r sha name < voices/alisa/SHA256SUMS
+          [[ "$sha" =~ ^[0-9a-f]{64}$ && "$name" == pulsar-alisa-v1.tar.gz ]]
+          gh release download "ci-alisa-v1-${sha:0:12}" --repo "$GITHUB_REPOSITORY" \
+            --pattern "$name" --dir "$RUNNER_TEMP"
+          unset GH_TOKEN
+          python tools/prepare.py fetch --archive "$RUNNER_TEMP/$name"
       - name: Нативная сборка и проверка образа
         env:
           ARCH: ${{ matrix.arch }}
