@@ -7,8 +7,9 @@ or any Wyoming TTS client. **Alisa speaks Russian only.** Once downloaded, the c
 no network access beyond your client, host Python installation, GPU, account or API keys.
 Text stays on your server.
 
-**[Model alisa-v1](https://github.com/Morvex885/pulsar-voices/releases/tag/alisa-v1)** and
-the container are separate releases. Until image `1.0.0` is published, [build locally](#build-from-source)
+**Pre-release.** Sources are public. Building requires the verified `alisa-v1` archive
+from [Releases](https://github.com/Morvex885/pulsar-voices/releases) or a local copy.
+Until image `1.0.0` is published, [build locally](#build-from-source)
 and replace the GHCR reference below with `pulsar-alisa:1.0.0`.
 Linux amd64 and arm64 are targets; check native Actions results for the release,
 not just the presence of a Dockerfile. The separate Pulsar Skills project plans one-click setup

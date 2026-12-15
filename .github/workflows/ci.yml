@@ -2,6 +2,11 @@ name: CI
 
 on:
   workflow_dispatch:
+    inputs:
+      draft_asset:
+        description: 'ID файла модели в черновике (только владелец, main, без публикации)'
+        type: string
+        required: false
   pull_request:
   push:
     branches: ['**']
@@ -29,7 +34,6 @@ jobs:
       contents: read
     outputs:
       version: ${{ steps.version.outputs.value }}
-      pending: ${{ steps.version.outputs.pending }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -109,7 +113,6 @@ jobs:
           version=$(<VERSION)
           [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
           printf 'value=%s\n' "$version" >> "$GITHUB_OUTPUT"
-          jq -r '"pending=" + ((.license == "NOASSERTION") | tostring)' voices/alisa/manifest.json >> "$GITHUB_OUTPUT"
 
   model:
     name: Доступность модели
@@ -126,8 +129,15 @@ jobs:
           PRIVATE_REPO: ${{ github.event.repository.private }}
           PRIVATE_TEST: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'morvex885/pulsar-voices' && !inputs.transfer-images }}
           GH_TOKEN: ${{ github.token }}
-          BOOTSTRAP: ${{ needs.checks.outputs.pending == 'true' && (github.event_name == 'push' || github.event_name == 'pull_request') }}
+          BOOTSTRAP: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
+          DRAFT_ASSET: ${{ inputs.draft_asset }}
+          DRAFT_ALLOWED: ${{ github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner && github.repository == 'morvex885/pulsar-voices' && github.ref == 'refs/heads/main' && !inputs.transfer-images }}
         run: |
+          if [[ -n "$DRAFT_ASSET" ]]; then
+            [[ "$DRAFT_ALLOWED" == true && "$DRAFT_ASSET" =~ ^[0-9]+$ ]]
+            echo 'available=true' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if [[ "$PRIVATE_REPO" == true ]]; then
             echo "available=$PRIVATE_TEST" >> "$GITHUB_OUTPUT"
             echo '::notice::В закрытом репозитории модель проверяется только при ручном запуске CI с main.'
@@ -149,7 +159,10 @@ jobs:
             *) echo "::error::Не удалось проверить релиз модели (HTTP $status)"; exit 1 ;;
           esac
           if [[ "$BOOTSTRAP" == true && "$status" == 404 ]]; then
-            echo '::notice::До выпуска модели и утверждения её лицензии проверены только исходники. Образы не собирались.'
+            # После первого публичного релиза исчезновение архива — всегда ошибка.
+            gh api repos/morvex885/pulsar-voices/releases --paginate --slurp \
+              | jq -e 'all(.[][]; .draft == true)' >/dev/null
+            echo '::notice::До первого релиза проверены только исходники. Образы не собирались.'
             echo 'available=false' >> "$GITHUB_OUTPUT"
           else
             echo '::error::Нет публичного архива alisa-v1/pulsar-alisa-v1.tar.gz.'
@@ -180,10 +193,22 @@ jobs:
         with:
           python-version: '3.12'
       - name: Получение и проверка модели
-        if: ${{ !github.event.repository.private }}
+        if: ${{ !github.event.repository.private && !inputs.draft_asset }}
         run: python tools/prepare.py fetch
+      - name: Проверка черновика без выгрузки файлов и образов
+        if: inputs.draft_asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASSET_ID: ${{ inputs.draft_asset }}
+        run: |
+          archive="$RUNNER_TEMP/model.tar.gz"
+          trap 'rm -f -- "$archive"' EXIT
+          gh api -H 'Accept: application/octet-stream' \
+            "repos/$GITHUB_REPOSITORY/releases/assets/$ASSET_ID" > "$archive"
+          unset GH_TOKEN
+          python tools/prepare.py fetch --archive "$archive"
       - name: Закрытая проверка до выпуска модели
-        if: github.event.repository.private
+        if: github.event.repository.private && !inputs.draft_asset
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
