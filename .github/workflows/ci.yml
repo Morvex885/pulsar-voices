@@ -220,15 +220,33 @@ jobs:
             select(length == 1) | .[0].Config
             | capture("^blobs/sha256/(?<hash>[a-f0-9]{64})$") | "sha256:\(.hash)"
           ')
-          # Сжимаем слои OCI, не меняя конфигурацию проверенного образа.
+          # При конвертации Docker → OCI skopeo переписывает JSON конфигурации.
+          # Сжимаем слои, но возвращаем байты конфигурации из проверенного образа.
+          blobs="$tmp/layout/blobs/sha256"
           skopeo copy "docker-archive:$tmp/docker.tar" "oci:$tmp/layout:tested"
+          original="$blobs/${config#sha256:}"
+          tar -xOf "$tmp/docker.tar" "blobs/sha256/${config#sha256:}" > "$original"
+          printf '%s  %s\n' "${config#sha256:}" "$original" | sha256sum --strict --check
           rm -- "$tmp/docker.tar"
-          skopeo inspect --raw "oci:$tmp/layout:tested" > "$tmp/manifest.json"
-          jq -e --arg config "$config" '.schemaVersion == 2 and .config.digest == $config' "$tmp/manifest.json" >/dev/null
+          index="$tmp/layout/index.json"
+          old=$(jq -er 'select(.manifests | length == 1) | .manifests[0].digest' "$index")
+          converted=$(jq -er '.config.digest' "$blobs/${old#sha256:}")
+          # Список несжатых слоёв и их порядок должны остаться прежними.
+          jq -es '.[0].rootfs.diff_ids == .[1].rootfs.diff_ids' "$original" "$blobs/${converted#sha256:}"
+          jq -c --arg config "$config" --argjson size "$(stat -c %s "$original")" \
+            '.config.digest = $config | .config.size = $size' "$blobs/${old#sha256:}" > "$tmp/manifest.json"
+          manifest=$(skopeo manifest-digest "$tmp/manifest.json")
+          cp "$tmp/manifest.json" "$blobs/${manifest#sha256:}"
+          jq --arg manifest "$manifest" --argjson size "$(stat -c %s "$tmp/manifest.json")" \
+            '.manifests[0].digest = $manifest | .manifests[0].size = $size' "$index" > "$tmp/index.json"
+          mv "$tmp/index.json" "$index"
+          if [[ "$converted" != "$config" ]]; then rm -- "$blobs/${converted#sha256:}"; fi
+          if [[ "$old" != "$manifest" ]]; then rm -- "$blobs/${old#sha256:}"; fi
+          skopeo inspect --raw "oci:$tmp/layout:tested" | cmp - "$tmp/manifest.json"
           tar -C "$tmp/layout" -cf "$payload/image.tar" oci-layout index.json blobs
           cd "$payload"
           sha256sum image.tar > archive.sha256
-          skopeo manifest-digest "$tmp/manifest.json" > manifest.digest
+          printf '%s\n' "$manifest" > manifest.digest
           printf '%s\n' "$config" > config.digest
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         if: inputs.transfer-images && github.event_name == 'workflow_dispatch' && github.repository == 'morvex885/pulsar-voices' && github.ref == 'refs/heads/main'
