@@ -1,0 +1,8 @@
+services:
+  alisa:
+    image: ghcr.io/morvex885/pulsar-alisa:${PULSAR_VERSION:?Set PULSAR_VERSION from VERSION}
+    restart: unless-stopped
+    environment:
+      TTS_THREADS: "${TTS_THREADS:-2}"
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:10200:10200/tcp"

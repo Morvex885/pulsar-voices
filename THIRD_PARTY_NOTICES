@@ -1,0 +1,64 @@
+Pulsar Voices — состав и условия распространения
+
+Собственные скрипты и обработчики: MIT, см. LICENSE. Это не лицензия на
+чужой код, словари, данные или веса. Поставку, объединяющую код с Piper,
+следует распространять с соблюдением GPLv3, в том числе требований к
+соответствующим исходным текстам и инструкциям по сборке. Не удаляйте
+уведомления авторов из Python-пакетов, модели, образа и исходных архивов.
+
+1. Синтез, словари, фонемизация
+
+* Piper TTS 1.8.0, Michael Hansen и участники, GPL-3.0-or-later:
+  https://github.com/OHF-Voice/piper1-gpl/tree/639388b6317fc4731e91d53da42aea68fd4166ff
+  Изменение проекта: в espeakbridge.c исправлено владение ссылками Python;
+  исходный патч и рецепт сборки в runtime/native/. При поставке указать дату
+  изменения по истории патча. Модель и таблицы фонем не перекодированы.
+* eSpeak NG, Jonathan Duddington, Reece H. Dunn и участники, GPL-3.0-or-later:
+  https://github.com/espeak-ng/espeak-ng/tree/724808c5a83f9ef95fdd0db886ba7ba537ff224a
+  Это версия движка из Piper, НЕ установленная ревизия сборки русских таблиц.
+* mitrokun — модифицированные бинарные данные eSpeak NG, правила и форк
+  wyoming_piper_accent/2.0+ (включая нормализаторы, омографы и ёфикацию):
+  https://github.com/mitrokun/espeak-ng-data/tree/ee2e19b3cd16cde72cab0e67b7c131adf74e05d5
+  По сведениям автора проекта получено разрешение mitrokun на распространение
+  его доработок. Это не общая лицензия на всё содержимое репозитория.
+  Изменения в поставке: собственный user.txt, пустой внешний каталог голосов,
+  дополнительные правила установлены во время запуска. Исходные ru_rules и
+  ph_russian приложены, но не подтверждена полнота исходников для получения
+  пяти бинарных файлов. До выяснения этого вопроса образ и архив не выпускать.
+* Wyoming 1.11.0 и Wyoming Piper 2.4.3 — Michael Hansen, MIT:
+  https://github.com/OHF-Voice/wyoming и https://github.com/OHF-Voice/wyoming-piper
+* Silero Stress 1.5 — Silero Team, MIT согласно дистрибутиву:
+  https://pypi.org/project/silero-stress/1.5/
+* num2words 0.5.14 — LGPL, см. COPYING в дистрибутиве, исходный архив в образе.
+  https://pypi.org/project/num2words/0.5.14/
+* English-to-IPA 0.0.2 — Mike Phillips, MIT, см. licenses/English-to-IPA.txt.
+  https://github.com/archiba/English-to-IPA/tree/c57c909ac7442cabdb29a3a860a36725dc3963c3
+  Словарь CMUdict: Carnegie Mellon University, условия в licenses/CMUdict.txt.
+
+2. Библиотеки и системная основа
+
+Версии и SHA-256 дистрибутивов для каждой платформы — в requirements/*.lock.
+Тексты уведомлений в образе сохраняются в /usr/local/lib/python3.12/site-packages
+(включая *.dist-info/licenses, torch и onnxruntime/ThirdPartyNotices.txt).
+ONNX Runtime — MIT; PyTorch CPU и NumPy — BSD и условия включённых компонентов;
+SymPy, mpmath, NetworkX, fsspec, Jinja2, MarkupSafe, protobuf — семейство BSD;
+FlatBuffers (Google), sentence-stream — Apache-2.0; packaging — Apache-2.0 или
+BSD-2-Clause; regex — Apache-2.0 AND CNRI-Python; typing-extensions — PSF-2.0;
+filelock, pathvalidate, docopt, pip, setuptools — MIT, см. также уведомления
+включённых библиотек. Тексты Apache-2.0 и GPLv3 находятся в licenses/.
+
+CPython — PSF и включённые лицензии; образ Debian Bookworm — лицензии отдельных
+пакетов, см. /usr/share/doc/*/copyright и debian-sources.tsv. Для поиска точных
+исходных версий: https://snapshot.debian.org/ и https://www.python.org/downloads/source/.
+Рецепт сборки, исходники Piper, eSpeak NG, num2words и патч: в образе в
+/usr/share/doc/pulsar-alisa/ и в репозитории по ревизии из метки OCI.
+Перед выпуском проверить доступность полных соответствующих исходников для
+каждой архитектуры, включая системные пакеты. Одних ссылок на главные страницы
+недостаточно. См. docs/release.md.
+
+3. Веса и материалы
+
+См. voices/alisa/NOTICE. Сведения карточки исходного mari.ckpt не подтверждают
+лицензию всей цепочки. Лицензия весов Alisa пока НЕ назначена. Условия исходных
+записей и синтезированных демонстраций не переносятся на программный код.
+Обучающие данные, исходные записи, чекпойнты и демонстрации не поставляются.
