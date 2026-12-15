@@ -1,0 +1,119 @@
+name: Публикация образа
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ghcr-pulsar-alisa-release
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  verify:
+    if: github.repository == 'morvex885/pulsar-voices' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+    with:
+      transfer-images: true
+
+  publish:
+    name: Публикация в GHCR
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'morvex885/pulsar-voices' && github.ref == 'refs/heads/main'
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: ghcr-release
+    permissions:
+      packages: write
+    env:
+      IMAGE: ghcr.io/morvex885/pulsar-alisa
+      VERSION: ${{ needs.verify.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: tested-amd64-${{ github.run_attempt }}
+          path: transfer/amd64
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: tested-arm64-${{ github.run_attempt }}
+          path: transfer/arm64
+      - name: Проверка архивов и подготовка индекса OCI
+        run: |
+          [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          for arch in amd64 arm64; do
+            source="transfer/$arch"
+            checksum=$(<"$source/archive.sha256")
+            manifest=$(<"$source/manifest.digest")
+            config=$(<"$source/config.digest")
+            [[ "$checksum" =~ ^[0-9a-f]{64}'  image.tar'$ ]]
+            [[ "$manifest" =~ ^sha256:[0-9a-f]{64}$ && "$config" =~ ^sha256:[0-9a-f]{64}$ ]]
+            (cd "$source" && sha256sum --strict --check archive.sha256)
+            skopeo copy --preserve-digests "oci-archive:$source/image.tar:tested" "oci:layout:$arch"
+            skopeo inspect --raw "oci:layout:$arch" > "$source/manifest.json"
+            [[ $(skopeo manifest-digest "$source/manifest.json") == "$manifest" ]]
+            jq -e --arg config "$config" '.schemaVersion == 2 and .config.digest == $config' "$source/manifest.json" >/dev/null
+            config_blob="layout/blobs/sha256/${config#sha256:}"
+            printf '%s  %s\n' "${config#sha256:}" "$config_blob" | sha256sum --strict --check
+            jq -e --arg arch "$arch" '.os == "linux" and .architecture == $arch' "$config_blob" >/dev/null
+          done
+          # Индекс ссылается только на два проверенных манифеста по дайджестам.
+          jq -e --arg amd64 "$(<transfer/amd64/manifest.digest)" --arg arm64 "$(<transfer/arm64/manifest.digest)" '
+            .manifests as $items
+            | {schemaVersion: 2, mediaType: "application/vnd.oci.image.index.v1+json", manifests: [
+                ["amd64", "arm64"][] as $arch
+                | ($items[] | select(.digest == ({amd64: $amd64, arm64: $arm64}[$arch])))
+                | {mediaType, digest, size, platform: {os: "linux", architecture: $arch}}
+              ]}
+            | select((.manifests | length) == 2)
+          ' layout/index.json > index.json
+          digest=$(skopeo manifest-digest index.json)
+          cp index.json "layout/blobs/sha256/${digest#sha256:}"
+          jq -n --arg digest "$digest" --argjson size "$(wc -c < index.json)" '
+            {schemaVersion: 2, manifests: [{mediaType: "application/vnd.oci.image.index.v1+json", $digest, $size,
+                annotations: {"org.opencontainers.image.ref.name": "release"}}]}
+          ' > layout/index.json
+          printf '%s\n' "$digest" > index.digest
+      - name: Публикация новой версии и проверка GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          auth=$(mktemp -d)
+          trap 'rm -rf -- "$auth"' EXIT
+          # Разрешаем публикацию только при явном ответе реестра об отсутствии тега.
+          registry_token=$(curl --fail --silent --show-error --max-time 30 --get \
+            --user "$GITHUB_ACTOR:$GHCR_TOKEN" --data-urlencode 'service=ghcr.io' \
+            --data-urlencode "scope=repository:${IMAGE#ghcr.io/}:pull,push" \
+            https://ghcr.io/token | jq -er '(.token // .access_token) | select(type == "string" and length > 0)')
+          printf '::add-mask::%s\n' "$registry_token"
+          status=$(curl --silent --show-error --max-time 30 --output "$auth/lookup.json" --write-out '%{http_code}' \
+            -H "Authorization: Bearer $registry_token" \
+            -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json' \
+            "https://ghcr.io/v2/${IMAGE#ghcr.io/}/manifests/$VERSION")
+          if [[ "$status" == 200 ]]; then
+            echo "::error::Тег $IMAGE:$VERSION уже существует; перезапись запрещена."
+            exit 1
+          fi
+          if [[ "$status" != 404 ]] || ! jq -e 'any(.errors[]; .code == "MANIFEST_UNKNOWN" or .code == "NAME_UNKNOWN")' "$auth/lookup.json" >/dev/null; then
+            echo "::error::Не удалось подтвердить отсутствие тега $IMAGE:$VERSION (HTTP $status)."
+            exit 1
+          fi
+
+          printf '%s\n' "$GHCR_TOKEN" | skopeo login --authfile "$auth/config.json" --username "$GITHUB_ACTOR" --password-stdin ghcr.io
+          skopeo copy --all --preserve-digests --authfile "$auth/config.json" --digestfile "$auth/published.digest" \
+            oci:layout:release "docker://$IMAGE:$VERSION"
+          digest=$(<index.digest)
+          [[ $(<"$auth/published.digest") == "$digest" ]]
+          skopeo inspect --authfile "$auth/config.json" --raw "docker://$IMAGE:$VERSION" > "$auth/published.json"
+          [[ $(skopeo manifest-digest "$auth/published.json") == "$digest" ]]
+          for arch in amd64 arm64; do
+            manifest=$(<"transfer/$arch/manifest.digest")
+            skopeo inspect --authfile "$auth/config.json" --raw "docker://$IMAGE@$manifest" > "$auth/image.json"
+            [[ $(skopeo manifest-digest "$auth/image.json") == "$manifest" ]]
+          done
+          printf 'Опубликован `%s:%s@%s` (linux/amd64, linux/arm64).\n' "$IMAGE" "$VERSION" "$digest" >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,216 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: ['**']
+  workflow_call:
+    inputs:
+      transfer-images:
+        type: boolean
+        default: false
+    outputs:
+      version:
+        value: ${{ jobs.checks.outputs.version }}
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  checks:
+    name: Python 3.12
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.value }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: '3.12'
+      - name: Проверка стиля
+        run: |
+          python -m pip install --require-hashes --only-binary=:all: -r /dev/stdin <<'EOF'
+          ruff==0.17.7 --hash=sha256:2efb76d650e55ea77211887e8ebfad1ba419e289fe17ec2db543bdc07553489f
+          EOF
+          ruff check training evaluation tools runtime tests
+          ruff format --check training evaluation tools runtime tests
+      - name: Тесты на стандартной библиотеке
+        env:
+          PYTHONPATH: runtime
+        run: python -m unittest discover -s tests
+      - name: Проверка фиксации зависимостей
+        run: |
+          python - <<'PY'
+          import re
+          from pathlib import Path
+
+          root = Path('requirements')
+          lock_options = {
+              'build.lock': {'--only-binary=:all:'},
+              'common.lock': {'--only-binary=:all:', '--no-binary=docopt,eng-to-ipa'},
+              'runtime-amd64.lock': {'-r common.lock'},
+              'runtime-arm64.lock': {'-r common.lock'},
+          }
+          wheel_arch = {'runtime-amd64.lock': 'x86_64', 'runtime-arm64.lock': 'aarch64'}
+          digest = r' --hash=sha256:[a-f0-9]{64}'
+          pin = re.compile(r'([A-Za-z0-9][A-Za-z0-9_.-]*)==[A-Za-z0-9][A-Za-z0-9.!+_-]*')
+          packages = {}
+          for lock, options in lock_options.items():
+              path = root / lock
+              seen = set()
+              found_options = set()
+              text = re.sub(r'\\\r?\n\s*', ' ', path.read_text(encoding='utf-8'))
+              for raw in text.splitlines():
+                  line = ' '.join(raw.partition('#')[0].split())
+                  if not line:
+                      continue
+                  if line in options and line not in found_options:
+                      found_options.add(line)
+                      continue
+                  hashes = re.search(rf'(?:{digest})+$', line)
+                  requirement = line[:hashes.start()] if hashes else ''
+                  if match := pin.fullmatch(requirement):
+                      name = re.sub(r'[-_.]+', '-', match[1]).lower()
+                  elif lock in wheel_arch and re.fullmatch(
+                      r'torch @ https://download-r2\.pytorch\.org/whl/cpu/'
+                      rf'torch-[0-9.]+%2Bcpu-cp312-cp312-manylinux_2_28_{wheel_arch[lock]}\.whl',
+                      requirement,
+                  ):
+                      name = 'torch'
+                  else:
+                      raise SystemExit(f'{path}: отсутствует допустимая фиксация или SHA-256: {line}')
+                  if name in seen:
+                      raise SystemExit(f'{path}: повтор зависимости {name}')
+                  seen.add(name)
+              if not seen or found_options != options:
+                  raise SystemExit(f'{path}: пустой список зависимостей или неполный набор параметров')
+              packages[lock] = seen
+          for lock in wheel_arch:
+              if 'torch' not in packages[lock] or (packages[lock] & packages['common.lock']):
+                  raise SystemExit(f'{lock}: отсутствует torch или повторяется общая зависимость')
+          PY
+      - name: Запрет передачи образа без лицензии весов
+        if: inputs.transfer-images
+        run: |
+          jq -e '.license | type == "string" and length > 0 and . != "NOASSERTION"' voices/alisa/manifest.json
+      - name: Получение версии
+        id: version
+        run: |
+          version=$(<VERSION)
+          [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          printf 'value=%s\n' "$version" >> "$GITHUB_OUTPUT"
+
+  model:
+    name: Доступность модели
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      available: ${{ steps.probe.outputs.available }}
+    steps:
+      - id: probe
+        env:
+          BOOTSTRAP: ${{ github.event_name == 'push' && github.event.created && github.ref == 'refs/heads/main' && github.repository == 'morvex885/pulsar-voices' }}
+        run: |
+          release="$RUNNER_TEMP/model-release.json"
+          status=$(curl --silent --show-error --retry 2 --max-time 30 --output "$release" --write-out '%{http_code}' \
+            'https://api.github.com/repos/morvex885/pulsar-voices/releases/tags/alisa-v1')
+          case "$status" in
+            200)
+              jq -e '(.draft | type == "boolean") and (.assets | type == "array")' "$release" >/dev/null
+              if jq -e '.draft == false and any(.assets[]; .name == "pulsar-alisa-v1.tar.gz" and .state == "uploaded")' "$release" >/dev/null; then
+                echo 'available=true' >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+              ;;
+            404) ;;
+            *) echo "::error::Не удалось проверить релиз модели (HTTP $status)"; exit 1 ;;
+          esac
+          if [[ "$BOOTSTRAP" == true ]]; then
+            echo '::notice::Архив alisa-v1 ещё не опубликован; при первом push образ не проверяется.'
+            echo 'available=false' >> "$GITHUB_OUTPUT"
+          else
+            echo '::error::Нет публичного архива alisa-v1/pulsar-alisa-v1.tar.gz.'
+            exit 1
+          fi
+
+  image:
+    name: Образ (${{ matrix.arch }})
+    needs: [checks, model]
+    if: needs.model.outputs.available == 'true'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: '3.12'
+      - name: Получение и проверка модели
+        run: python tools/prepare.py fetch
+      - name: Нативная сборка и проверка образа
+        env:
+          ARCH: ${{ matrix.arch }}
+          VERSION: ${{ needs.checks.outputs.version }}
+        run: |
+          bash tools/image.sh build
+          image="pulsar-alisa:$VERSION"
+          [[ $(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$image") == "linux/$ARCH" ]]
+          image_id=$(docker image inspect --format '{{.Id}}' "$image")
+          bash tools/image.sh test
+          [[ $(docker image inspect --format '{{.Id}}' "$image") == "$image_id" ]]
+      - name: Экспорт проверенного образа
+        if: inputs.transfer-images && github.event_name == 'workflow_dispatch' && github.repository == 'morvex885/pulsar-voices' && github.ref == 'refs/heads/main'
+        env:
+          ARCH: ${{ matrix.arch }}
+          VERSION: ${{ needs.checks.outputs.version }}
+        run: |
+          tmp=$(mktemp -d)
+          trap 'rm -rf -- "$tmp"' EXIT
+          payload="$RUNNER_TEMP/tested-image"
+          mkdir "$payload"
+          docker image save --platform "linux/$ARCH" --output "$tmp/docker.tar" "pulsar-alisa:$VERSION"
+          config=$(tar -xOf "$tmp/docker.tar" manifest.json | jq -er '
+            select(length == 1) | .[0].Config
+            | capture("^blobs/sha256/(?<hash>[a-f0-9]{64})$") | "sha256:\(.hash)"
+          ')
+          # Сжимаем слои OCI, не меняя конфигурацию проверенного образа.
+          skopeo copy "docker-archive:$tmp/docker.tar" "oci:$tmp/layout:tested"
+          rm -- "$tmp/docker.tar"
+          skopeo inspect --raw "oci:$tmp/layout:tested" > "$tmp/manifest.json"
+          jq -e --arg config "$config" '.schemaVersion == 2 and .config.digest == $config' "$tmp/manifest.json" >/dev/null
+          tar -C "$tmp/layout" -cf "$payload/image.tar" oci-layout index.json blobs
+          cd "$payload"
+          sha256sum image.tar > archive.sha256
+          skopeo manifest-digest "$tmp/manifest.json" > manifest.digest
+          printf '%s\n' "$config" > config.digest
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: inputs.transfer-images && github.event_name == 'workflow_dispatch' && github.repository == 'morvex885/pulsar-voices' && github.ref == 'refs/heads/main'
+        with:
+          name: tested-${{ matrix.arch }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/tested-image/image.tar
+            ${{ runner.temp }}/tested-image/archive.sha256
+            ${{ runner.temp }}/tested-image/manifest.digest
+            ${{ runner.temp }}/tested-image/config.digest
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
