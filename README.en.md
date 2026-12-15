@@ -7,13 +7,16 @@ or any Wyoming TTS client. **Alisa speaks Russian only.** Once downloaded, the c
 no network access beyond your client, host Python installation, GPU, account or API keys.
 Text stays on your server.
 
-**Pre-release.** Sources are public. Building requires the verified `alisa-v1` archive
-from [Releases](https://github.com/Morvex885/pulsar-voices/releases) or a local copy.
-Until image `1.0.0` is published, [build locally](#build-from-source)
-and replace the GHCR reference below with `pulsar-alisa:1.0.0`.
-Linux amd64 and arm64 are targets; check native Actions results for the release,
-not just the presence of a Dockerfile. The separate Pulsar Skills project plans one-click setup
-through its Alisa voice section. Use Wyoming directly in the meantime.
+**Availability.** The `alisa-v1` draft passed native tests. Public distribution is pending
+verification of the [dictionary sources](voices/alisa/NOTICE). A Git tag alone does not mean
+the model or image is available. Check [model releases](https://github.com/Morvex885/pulsar-voices/releases)
+and [GHCR packages](https://github.com/Morvex885/pulsar-voices/packages).
+The commands below assume image `1.0.0` is published. Pulsar Skills requires a public image,
+not a local build on the Home Assistant device.
+
+[Native Docker tests on Linux amd64 and arm64](https://github.com/Morvex885/pulsar-voices/actions/runs/49537901472)
+passed with networking disabled. They covered Supervisor labels, a single `ru` voice,
+standard and streaming synthesis. This was a draft build test, not an installation on Home Assistant OS.
 
 ## Start and listen
 
