@@ -29,6 +29,7 @@ jobs:
       contents: read
     outputs:
       version: ${{ steps.version.outputs.value }}
+      pending: ${{ steps.version.outputs.pending }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -108,9 +109,13 @@ jobs:
           version=$(<VERSION)
           [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
           printf 'value=%s\n' "$version" >> "$GITHUB_OUTPUT"
+          jq -r '"pending=" + ((.license == "NOASSERTION") | tostring)' voices/alisa/manifest.json >> "$GITHUB_OUTPUT"
 
   model:
     name: Доступность модели
+    needs: checks
+    permissions:
+      contents: read
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -120,7 +125,8 @@ jobs:
         env:
           PRIVATE_REPO: ${{ github.event.repository.private }}
           PRIVATE_TEST: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'morvex885/pulsar-voices' && !inputs.transfer-images }}
-          BOOTSTRAP: ${{ github.event_name == 'push' && github.event.created && github.ref == 'refs/heads/main' && github.repository == 'morvex885/pulsar-voices' }}
+          GH_TOKEN: ${{ github.token }}
+          BOOTSTRAP: ${{ needs.checks.outputs.pending == 'true' && (github.event_name == 'push' || github.event_name == 'pull_request') }}
         run: |
           if [[ "$PRIVATE_REPO" == true ]]; then
             echo "available=$PRIVATE_TEST" >> "$GITHUB_OUTPUT"
@@ -129,6 +135,7 @@ jobs:
           fi
           release="$RUNNER_TEMP/model-release.json"
           status=$(curl --silent --show-error --retry 2 --max-time 30 --output "$release" --write-out '%{http_code}' \
+            -H "Authorization: Bearer $GH_TOKEN" \
             'https://api.github.com/repos/morvex885/pulsar-voices/releases/tags/alisa-v1')
           case "$status" in
             200)
@@ -141,8 +148,8 @@ jobs:
             404) ;;
             *) echo "::error::Не удалось проверить релиз модели (HTTP $status)"; exit 1 ;;
           esac
-          if [[ "$BOOTSTRAP" == true ]]; then
-            echo '::notice::Архив alisa-v1 ещё не опубликован; при первом push образ не проверяется.'
+          if [[ "$BOOTSTRAP" == true && "$status" == 404 ]]; then
+            echo '::notice::До выпуска модели и утверждения её лицензии проверены только исходники. Образы не собирались.'
             echo 'available=false' >> "$GITHUB_OUTPUT"
           else
             echo '::error::Нет публичного архива alisa-v1/pulsar-alisa-v1.tar.gz.'
